@@ -445,11 +445,25 @@ fun CangoApp() {
             onDismissRequest = { help = false },
             containerColor = Color(CangoGrey),
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Filter — id == 0x123 && data[0] == 02", color = Color.White)
                     Text("Demo — a sample stream on this phone", color = Color.White)
                     Text("Hold a row — name, color, and follow its reply", color = Color.White)
                     Text("Files — open a folder or drop a row", color = Color.White)
+                    Text("Board LED", color = Color(0xFF8E98A0), modifier = Modifier.padding(top = 8.dp))
+                    Text("Red flash — startup, button ignored", color = Color.White)
+                    Text("Purple flash — capture writing, 30 seconds", color = Color.White)
+                    Text("Purple solid — capture mode, file closed", color = Color.White)
+                    Text("Blue flash — BLE, waiting for a phone", color = Color.White)
+                    Text("Blue solid — phone linked; a lost link goes back to flashing", color = Color.White)
+                    Text("Green flash — WiFi access point, station not associated", color = Color.White)
+                    Text("Green solid — station has an address", color = Color.White)
+                    Text("Board button", color = Color(0xFF8E98A0), modifier = Modifier.padding(top = 8.dp))
+                    Text("Long press 800 ms — cycles capture, BLE, WiFi", color = Color.White)
+                    Text("The 600 to 800 ms gap is ignored", color = Color.White)
+                    Text("Short press while purple — closes the file, opens a new 30 s folder", color = Color.White)
+                    Text("No card — the LED stays solid, nothing is written", color = Color.White)
+                    Text("The last mode is restored from NVS; a first boot starts in capture", color = Color.White)
                 }
             },
             confirmButton = {
