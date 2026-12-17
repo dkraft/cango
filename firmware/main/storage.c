@@ -709,6 +709,52 @@ static int b64_encode(char *dst, int cap, const uint8_t *src, int n)
     return o;
 }
 
+static int b64_val(char c)
+{
+    if (c >= 'A' && c <= 'Z') {
+        return c - 'A';
+    }
+    if (c >= 'a' && c <= 'z') {
+        return c - 'a' + 26;
+    }
+    if (c >= '0' && c <= '9') {
+        return c - '0' + 52;
+    }
+    if (c == '+') {
+        return 62;
+    }
+    if (c == '/') {
+        return 63;
+    }
+    return -1;
+}
+
+/* Decodes base64 into dst, stopping at padding. -1 when dst overflows. */
+static int b64_decode(const char *src, uint8_t *dst, int cap)
+{
+    int o = 0;
+    int acc = 0;
+    int bits = 0;
+    while (*src != '\0' && *src != '=') {
+        int v = b64_val(*src);
+        if (v < 0) {
+            src++;
+            continue;
+        }
+        acc = (acc << 6) | v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            if (o >= cap) {
+                return -1;
+            }
+            dst[o++] = (uint8_t)((acc >> bits) & 0xFF);
+        }
+        src++;
+    }
+    return o;
+}
+
 int storage_read_file(char *buf, int cap, const char *rel, uint32_t offset)
 {
     char path[192];
@@ -755,6 +801,53 @@ int storage_read_file(char *buf, int cap, const char *rel, uint32_t offset)
                     "{\"op\":\"read_file\",\"ok\":true,\"path\":\"%s\",\"offset\":%" PRIu32
                     ",\"n\":%u,\"size\":%lld,\"more\":%s,\"data\":\"%s\"}\n",
                     rel, offset, (unsigned)n, size, more ? "true" : "false", body);
+}
+
+const char *storage_write_file(const char *rel, uint32_t offset, const char *b64, uint32_t *out_n)
+{
+    char path[192];
+    char open_dir[96];
+    uint8_t raw[512];
+    FILE *f;
+    int n;
+    if (out_n != NULL) {
+        *out_n = 0;
+    }
+    if (!card_ready()) {
+        return "sd";
+    }
+    if (rel == NULL || rel[0] == '\0' || !cango_path_under(path, sizeof(path), "/sdcard", rel)) {
+        return "bad";
+    }
+    ctrl_capture_dir(open_dir, (int)sizeof(open_dir));
+    if (cango_path_hits(open_dir, path)) {
+        return "busy";
+    }
+    n = b64_decode(b64, raw, (int)sizeof(raw));
+    if (n <= 0) {
+        return "bad";
+    }
+    if (offset == 0) {
+        f = fopen(path, "wb");
+    } else {
+        f = fopen(path, "r+b");
+        if (f != NULL && fseek(f, (long)offset, SEEK_SET) != 0) {
+            fclose(f);
+            f = NULL;
+        }
+    }
+    if (f == NULL) {
+        return offset == 0 ? "fail" : "missing";
+    }
+    if (fwrite(raw, 1, (size_t)n, f) != (size_t)n) {
+        fclose(f);
+        return "fail";
+    }
+    fclose(f);
+    if (out_n != NULL) {
+        *out_n = (uint32_t)n;
+    }
+    return NULL;
 }
 
 const char *storage_format_card(void)

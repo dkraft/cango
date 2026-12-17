@@ -280,6 +280,25 @@ int session_handle(const char *json, char *out, int cap, int link)
         }
         return n;
     }
+    if (strcmp(op, "write_file") == 0) {
+        char rel[96];
+        char body[640];
+        uint32_t offset = 0;
+        uint32_t written = 0;
+        const char *err;
+        if (!grab_str(json, "path", rel, sizeof(rel)) || rel[0] == '\0') {
+            return reply(out, cap, "{\"op\":\"write_file\",\"ok\":false,\"error\":\"bad\",\"path\":\"\"}\n");
+        }
+        grab_u32(json, "offset", &offset);
+        if (!grab_str(json, "data", body, sizeof(body))) {
+            return reply(out, cap, "{\"op\":\"write_file\",\"ok\":false,\"error\":\"bad\",\"path\":\"\"}\n");
+        }
+        err = storage_write_file(rel, offset, body, &written);
+        if (err != NULL) {
+            return reply(out, cap, "{\"op\":\"write_file\",\"ok\":false,\"error\":\"%s\",\"path\":\"%s\"}\n", err, rel);
+        }
+        return reply(out, cap, "{\"op\":\"write_file\",\"ok\":true,\"path\":\"%s\",\"offset\":%" PRIu32 ",\"n\":%" PRIu32 "}\n", rel, offset, written);
+    }
     if (strcmp(op, "format_card") == 0) {
         bool confirm = false;
         char open_dir[96];
